@@ -14,13 +14,13 @@
     "links": [
       {
         "label": "GitHub",
-        "href": "YOUR_GITHUB_URL"
+        "href": "https://github.com/your-org/your-repo"
       }
     ]
   },
   "footer": {
     "socials": {
-      "github": "YOUR_GITHUB_URL"
+      "github": "https://github.com/your-org/your-repo"
     }
   },
   "banner": {
