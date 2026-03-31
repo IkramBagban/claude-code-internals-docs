@@ -53,13 +53,21 @@
       {
         "group": "Tools",
         "pages": [
-          "tools/overview"
+          "tools/overview",
+          "tools/all-tools",
+          "tools/file-operations",
+          "tools/shell-execution",
+          "tools/web-access",
+          "tools/agent-spawning",
+          "tools/mcp-integration",
+          "tools/lsp-integration"
         ]
       },
       {
         "group": "Commands",
         "pages": [
-          "commands/overview"
+          "commands/overview",
+          "commands/all-commands"
         ]
       },
       {
@@ -80,6 +88,8 @@
         "group": "Configuration",
         "pages": [
           "config/settings",
+          "config/environment-variables",
+          "config/permissions",
           "config/mcp-servers"
         ]
       }

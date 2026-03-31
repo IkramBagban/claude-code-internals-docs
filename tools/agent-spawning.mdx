@@ -1,0 +1,60 @@
+---
+title: "Agent Spawning"
+description: "How Claude Code delegates work to subagents, workers, and teams through the agent tool family."
+---
+
+<Badge>Analyzed: March 31, 2026 leak snapshot</Badge>
+
+## Delegation tools
+
+Delegation is not a prompt trick in this codebase. It is a first-class tool family built around:
+
+- `AgentTool`
+- `SendMessageTool`
+- `TaskStopTool`
+- `TeamCreateTool`
+- `TeamDeleteTool`
+
+These tools are coordinated again at the prompt level when coordinator mode is enabled.
+
+## Agent lifecycle
+
+The high-level cycle is:
+
+1. spawn a worker or subagent
+2. let it run asynchronously
+3. receive a task notification back into the main transcript
+4. continue, stop, or synthesize the result
+
+`src/coordinator/coordinatorMode.ts` documents this model more explicitly than most modules in the repo.
+
+## Approval model
+
+Delegation is security-sensitive because it can create more tool-executing actors.
+
+`permissionSetup.ts` explicitly treats agent allow rules as dangerous in auto mode. The code comment is direct: auto-approving agent spawns would bypass prompt-level review of the subagent task.
+
+## Worker capabilities
+
+Coordinator mode computes worker-visible tool context dynamically.
+
+In simple mode, workers are limited to a smaller set such as Bash, Read, and Edit. Outside simple mode they inherit a larger allowlist and may also receive MCP tools and skills.
+
+## Teams and swarms
+
+`TeamCreateTool` and `TeamDeleteTool` only appear when agent swarms are enabled. They are not part of the baseline public tool set.
+
+This matters because source-level presence does not imply a stable public feature.
+
+## Transcript behavior
+
+Subagent work is persisted in separate transcript paths under the session directory. `src/utils/sessionStorage.ts` includes explicit helper functions for agent transcript and metadata files.
+
+That is why subagent resumption is stateful rather than a transient UI illusion.
+
+## Related links
+
+- [All built-in tools](/tools/all-tools)
+- [Coordinator mode](/advanced/coordinator-mode)
+- [Bridge system](/advanced/bridge-system)
+- [State & persistence](/state/persistence)
