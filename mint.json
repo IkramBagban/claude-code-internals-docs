@@ -45,17 +45,44 @@
       "group": "Getting Started",
       "pages": [
         "introduction",
-        "how-it-leaked",
-        "architecture-overview"
+        "how-it-leaked"
       ]
     },
     {
-      "group": "Core Concepts",
+      "group": "Architecture",
       "pages": [
-        "control-flow",
-        "project-structure",
-        "agent-loop",
-        "prompt-assembly"
+        "architecture/overview",
+        "architecture/control-flow",
+        "architecture/project-structure"
+      ]
+    },
+    {
+      "group": "Internals",
+      "pages": [
+        "internals/agent-loop",
+        "internals/prompt-assembly",
+        "internals/state-management",
+        "internals/cost-tracker"
+      ]
+    },
+    {
+      "group": "Tools",
+      "pages": [
+        "tools/overview",
+        "tools/all-tools",
+        "tools/file-operations",
+        "tools/shell-execution",
+        "tools/web-access",
+        "tools/agent-spawning",
+        "tools/mcp-integration",
+        "tools/lsp-integration"
+      ]
+    },
+    {
+      "group": "Commands",
+      "pages": [
+        "commands/overview",
+        "commands/all-commands"
       ]
     },
     {
@@ -68,31 +95,11 @@
       ]
     },
     {
-      "group": "Tools",
-      "pages": [
-        "tools/overview",
-        "tools/file-operations",
-        "tools/shell-execution",
-        "tools/web-access",
-        "tools/agent-spawning",
-        "tools/mcp-integration",
-        "tools/lsp-integration",
-        "tools/all-tools"
-      ]
-    },
-    {
       "group": "State & Memory",
       "pages": [
         "state/session-state",
         "state/memory-system",
         "state/persistence"
-      ]
-    },
-    {
-      "group": "Commands",
-      "pages": [
-        "commands/overview",
-        "commands/all-commands"
       ]
     },
     {
@@ -123,22 +130,13 @@
         "security/permissions",
         "security/vulnerabilities"
       ]
-    },
-    {
-      "group": "Miscellaneous",
-      "pages": [
-        "misc/easter-eggs",
-        "misc/trivia"
-      ]
     }
   ],
   "footerSocials": {
     "github": "YOUR_GITHUB_URL",
     "twitter": "YOUR_TWITTER_URL"
   },
-  "announcement": {
-    "title": "⚠️ Unofficial community docs — not affiliated with Anthropic",
-    "description": "These docs are based on reverse-engineered analysis of Claude Code's publicly available npm package.",
-    "link": "/introduction#disclaimer"
+  "banner": {
+    "content": "⚠️ Unofficial community docs — reverse engineered from public npm package. Not affiliated with Anthropic."
   }
 }

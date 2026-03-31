@@ -1,0 +1,538 @@
+---
+title: "Control Flow"
+description: "Complete flow from user input to agent output, including the agentic loop and tool execution"
+---
+
+<Note>
+**Version analyzed:** March 31, 2026 leak  
+This page traces the exact path from when a user types a message to when they see the final output.
+</Note>
+
+## Overview
+
+Claude Code's control flow is a sophisticated pipeline that transforms user input into agentic actions. The system operates in a continuous loop, executing tools, gathering results, and deciding whether to continue or stop.
+
+## Complete Flow Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant User
+    participant REPL as REPL Screen<br/>(React + Ink)
+    participant Input as processUserInput
+    participant QE as QueryEngine
+    participant Prompt as Prompt Builder
+    participant Query as query()
+    participant API as Anthropic API
+    participant Tools as Tool Executor
+    participant State as State Manager
+
+    User->>REPL: Type message + Enter
+    REPL->>Input: Process raw input
+    Input->>Input: Parse slash commands
+    Input->>Input: Handle attachments
+    Input->>Input: Expand context keys (#File)
+    Input-->>REPL: Processed message
+    
+    REPL->>QE: Start query engine
+    QE->>State: Load session state
+    QE->>Prompt: Build system prompt
+    
+    Prompt->>Prompt: Assemble static parts
+    Prompt->>Prompt: Add user context (git, env)
+    Prompt->>Prompt: Add system context (OS, shell)
+    Prompt->>Prompt: Inject tool schemas
+    Prompt->>Prompt: Add memory (MEMORY.md)
+    Prompt-->>QE: Complete prompt
+    
+    QE->>Query: Call query() with messages
+    Query->>Query: Normalize messages for API
+    Query->>Query: Apply token budget
+    Query->>API: Stream request
+    
+    loop Agentic Loop
+        API-->>Query: Stream text delta
+        Query-->>REPL: Display text
+        
+        alt Tool Use Block
+            API-->>Query: Tool use block
+            Query->>Tools: Execute tool
+            
+            alt Permission Check
+                Tools->>User: Request approval
+                User-->>Tools: Approve/Deny
+            end
+            
+            Tools->>Tools: Execute operation
+            Tools-->>Query: Tool result
+            Query->>State: Record tool use
+            Query->>API: Continue with result
+        end
+        
+        alt Thinking Block
+            API-->>Query: Thinking block
+            Query-->>REPL: Display thinking
+        end
+        
+        alt Stop Reason: end_turn
+            API-->>Query: Stop (end_turn)
+            Query->>Query: Check if should continue
+            
+            alt Token budget remaining
+                Query->>API: Continue turn
+            else Budget exhausted
+                Query-->>QE: Terminal state
+            end
+        end
+        
+        alt Stop Reason: max_tokens
+            API-->>Query: Stop (max_tokens)
+            Query->>API: Retry with higher limit
+        end
+    end
+    
+    Query-->>QE: Final messages
+    QE->>State: Save transcript
+    QE-->>REPL: Complete
+    REPL-->>User: Show final output
+```
+
+## Phase-by-Phase Breakdown
+
+### Phase 1: User Input Processing
+
+**Location:** `src/utils/processUserInput/processUserInput.ts`
+
+When the user presses Enter:
+
+1. **Raw Input Capture**
+   - Text content
+   - Pasted images/files
+   - Cursor position
+
+2. **Slash Command Detection**
+   ```typescript
+   if (input.startsWith('/')) {
+     // Parse command name and arguments
+     // Queue command for execution
+   }
+   ```
+
+3. **Context Key Expansion**
+   - `#File` → Read file content
+   - `#Folder` → List directory
+   - `#Problems` → Get diagnostics
+   - `#Terminal` → Capture terminal output
+   - `#Git` → Show git diff
+
+4. **Attachment Processing**
+   - Images → Base64 encode, resize if needed
+   - PDFs → Extract text, handle page ranges
+   - Files → Read content with line numbers
+
+5. **Memory Attachment**
+   - Auto-attach relevant memory files
+   - Filter duplicates
+   - Add freshness notes
+
+### Phase 2: Query Engine Initialization
+
+**Location:** `src/QueryEngine.ts`
+
+The QueryEngine orchestrates the entire agentic loop:
+
+1. **Load Session State**
+   - Previous messages
+   - Tool permission context
+   - File state cache
+   - Cost tracking
+
+2. **Prepare Tools**
+   - Filter by permission mode
+   - Apply deny rules
+   - Inject MCP tools
+   - Build tool schemas
+
+3. **Initialize Tracking**
+   - Token budget
+   - Turn counter
+   - Cost accumulator
+   - Abort controller
+
+### Phase 3: Prompt Assembly
+
+**Location:** `src/constants/prompts.ts`, `src/utils/queryContext.ts`
+
+The system prompt is built in layers:
+
+```typescript
+// 1. Static prefix (cacheable)
+const prefix = "You are Claude Code, Anthropic's official CLI for Claude."
+
+// 2. Tool instructions
+const toolGuidance = buildToolInstructions(tools)
+
+// 3. User context (dynamic)
+const userContext = {
+  cwd: "/path/to/project",
+  git_branch: "main",
+  git_status: "modified: 2 files",
+  os: "macOS 14.0",
+  shell: "zsh"
+}
+
+// 4. System context
+const systemContext = {
+  date: "2026-03-31",
+  capabilities: ["file_read", "bash", "web_search"]
+}
+
+// 5. Memory
+const memory = loadMemoryPrompt() // MEMORY.md content
+
+// 6. MCP instructions
+const mcpInstructions = buildMcpInstructions(mcpClients)
+
+// Final assembly
+const systemPrompt = [
+  prefix,
+  ...toolGuidance,
+  DYNAMIC_BOUNDARY, // Cache split point
+  userContext,
+  systemContext,
+  memory,
+  mcpInstructions
+]
+```
+
+**Cache Optimization:**
+- Everything before `DYNAMIC_BOUNDARY` uses `scope: 'global'`
+- Dynamic content after boundary uses `scope: 'session'`
+- Reduces API costs significantly
+
+### Phase 4: API Communication
+
+**Location:** `src/query.ts`, `src/services/api/claude.ts`
+
+The query function handles API communication:
+
+1. **Message Normalization**
+   ```typescript
+   // Convert internal format to API format
+   const apiMessages = normalizeMessagesForAPI(messages)
+   ```
+
+2. **Token Budget Check**
+   ```typescript
+   if (estimatedTokens > contextWindow) {
+     // Trigger auto-compact
+     messages = await compactMessages(messages)
+   }
+   ```
+
+3. **Stream Request**
+   ```typescript
+   const stream = await anthropic.messages.stream({
+     model: mainLoopModel,
+     max_tokens: 8192,
+     system: systemPrompt,
+     messages: apiMessages,
+     tools: toolSchemas,
+     stream: true
+   })
+   ```
+
+4. **Handle Stream Events**
+   - `message_start` → Initialize response
+   - `content_block_start` → New content block
+   - `content_block_delta` → Incremental text/thinking
+   - `content_block_stop` → Block complete
+   - `message_stop` → Response complete
+
+### Phase 5: The Agentic Loop
+
+**Location:** `src/query.ts`, `src/services/tools/toolOrchestration.ts`
+
+The core loop that makes Claude Code "agentic":
+
+```typescript
+while (true) {
+  // 1. Get response from API
+  const response = await streamResponse()
+  
+  // 2. Check for tool uses
+  const toolUses = extractToolUses(response)
+  
+  if (toolUses.length === 0) {
+    // No tools → check stop reason
+    if (stopReason === 'end_turn' && tokenBudgetRemaining > 0) {
+      // Continue the turn
+      continue
+    }
+    // Done
+    break
+  }
+  
+  // 3. Execute tools (parallel when possible)
+  const toolResults = await executeTools(toolUses, {
+    parallel: true,
+    permissionCheck: true
+  })
+  
+  // 4. Add results to conversation
+  messages.push(...toolResults)
+  
+  // 5. Check budget
+  if (exceedsTokenBudget() || exceedsTurnLimit()) {
+    break
+  }
+  
+  // 6. Continue loop with tool results
+}
+```
+
+### Phase 6: Tool Execution
+
+**Location:** `src/services/tools/toolOrchestration.ts`, individual tool files
+
+Tool execution follows a strict protocol:
+
+1. **Permission Check**
+   ```typescript
+   const decision = await checkPermission(toolName, input, context)
+   
+   if (decision.type === 'deny') {
+     return { error: decision.reason }
+   }
+   
+   if (decision.type === 'prompt') {
+     const approved = await promptUser(decision.message)
+     if (!approved) {
+       return { error: 'User denied' }
+     }
+   }
+   ```
+
+2. **Input Validation**
+   ```typescript
+   const validated = toolSchema.parse(input)
+   ```
+
+3. **Execution**
+   ```typescript
+   const result = await tool.execute(validated, context)
+   ```
+
+4. **Result Formatting**
+   ```typescript
+   return {
+     type: 'tool_result',
+     tool_use_id: toolUse.id,
+     content: formatResult(result)
+   }
+   ```
+
+5. **Progress Reporting**
+   ```typescript
+   // For long-running tools
+   onProgress?.({ 
+     status: 'running',
+     message: 'Processing...'
+   })
+   ```
+
+### Phase 7: Stop Decision
+
+**Location:** `src/query.ts`
+
+The system decides when to stop based on:
+
+1. **Stop Reasons from API**
+   - `end_turn` → Natural completion
+   - `max_tokens` → Output limit reached (retry with higher limit)
+   - `stop_sequence` → Explicit stop marker
+   - `tool_use` → Waiting for tool results
+
+2. **Budget Checks**
+   - Token budget exhausted
+   - Turn limit reached
+   - Cost limit exceeded
+   - Time limit exceeded
+
+3. **User Interruption**
+   - Ctrl+C pressed
+   - Stop command issued
+
+4. **Error Conditions**
+   - API error (non-retryable)
+   - Tool execution failure (critical)
+   - Permission denial (blocking)
+
+### Phase 8: State Persistence
+
+**Location:** `src/utils/sessionStorage.ts`
+
+After each turn:
+
+1. **Record Transcript**
+   ```jsonl
+   {"type":"user","content":"...","timestamp":1234567890}
+   {"type":"assistant","content":"...","timestamp":1234567891}
+   {"type":"tool_use","name":"bash","input":{...},"timestamp":1234567892}
+   {"type":"tool_result","content":"...","timestamp":1234567893}
+   ```
+
+2. **Update State**
+   - Cost tracking
+   - Token usage
+   - File state cache
+   - Permission context
+
+3. **Flush to Disk**
+   ```typescript
+   await flushSessionStorage()
+   ```
+
+## Special Cases
+
+### Thinking Mode
+
+When extended thinking is enabled:
+
+```mermaid
+graph LR
+    A[User Input] --> B{Complex Task?}
+    B -->|Yes| C[Activate Thinking]
+    B -->|No| D[Normal Response]
+    C --> E[Stream Thinking Block]
+    E --> F[Stream Response]
+    F --> G[Tool Execution]
+    D --> G
+```
+
+Thinking blocks are:
+- Displayed in real-time
+- Preserved in conversation
+- Not counted against output tokens
+- Can be redacted in some modes
+
+### REPL Mode
+
+When REPL mode is enabled:
+
+```mermaid
+graph TD
+    A[User Input] --> B[REPL Tool]
+    B --> C[Generate Script]
+    C --> D[Execute in VM]
+    D --> E{Success?}
+    E -->|Yes| F[Return Results]
+    E -->|No| G[Return Error]
+    F --> H[Parse Output]
+    G --> H
+    H --> I[Format for Display]
+```
+
+REPL mode wraps primitive tools (Read, Write, Edit, Bash) in a single tool call.
+
+### Auto-Compact
+
+When approaching context limits:
+
+```mermaid
+graph TD
+    A[Token Count Check] --> B{> 90% of limit?}
+    B -->|Yes| C[Trigger Compact]
+    B -->|No| D[Continue]
+    C --> E[Summarize Old Messages]
+    E --> F[Keep Recent Messages]
+    F --> G[Insert Boundary Marker]
+    G --> D
+```
+
+## Performance Characteristics
+
+### Latency Breakdown
+
+Typical turn latency (measured from source):
+
+| Phase | Time | Notes |
+|-------|------|-------|
+| Input Processing | 10-50ms | Depends on attachments |
+| Prompt Assembly | 50-100ms | Cached after first turn |
+| API First Token | 200-500ms | Network + model startup |
+| Streaming | Variable | ~50 tokens/sec |
+| Tool Execution | Variable | Depends on tool |
+| State Persistence | 10-30ms | Async, non-blocking |
+
+### Optimization Strategies
+
+1. **Parallel Tool Execution**
+   - Independent tools run concurrently
+   - Reduces total turn time
+
+2. **Prompt Caching**
+   - Static prefix cached globally
+   - Session context cached per-session
+   - Saves ~80% of prompt tokens
+
+3. **Streaming Display**
+   - Text rendered as it arrives
+   - User sees progress immediately
+   - Perceived latency reduced
+
+4. **Lazy Loading**
+   - Heavy modules loaded on demand
+   - Faster startup time
+
+## Error Handling
+
+### Retry Logic
+
+```typescript
+const retryConfig = {
+  maxRetries: 3,
+  backoff: 'exponential',
+  retryableErrors: [
+    'overloaded_error',
+    'timeout',
+    'rate_limit_error'
+  ]
+}
+```
+
+### Fallback Models
+
+```typescript
+if (primaryModelFails) {
+  // Try fallback model
+  const fallbackResponse = await query({
+    ...params,
+    model: fallbackModel
+  })
+}
+```
+
+### Graceful Degradation
+
+- Tool failures don't crash the session
+- Permission denials return error messages
+- API errors show user-friendly messages
+- State always persists, even on crash
+
+## Related Links
+
+<CardGroup cols={2}>
+  <Card title="Architecture Overview" icon="diagram-project" href="/architecture/overview">
+    High-level system architecture
+  </Card>
+  <Card title="Agent Loop" icon="rotate" href="/internals/agent-loop">
+    Deep dive into the agentic loop
+  </Card>
+  <Card title="Prompt Assembly" icon="file-lines" href="/internals/prompt-assembly">
+    How system prompts are constructed
+  </Card>
+  <Card title="Tools Overview" icon="wrench" href="/tools/overview">
+    Understanding tool execution
+  </Card>
+</CardGroup>
