@@ -69,8 +69,17 @@
         ]
       },
       {
+        "group": "State & Memory",
+        "pages": [
+          "state/session-state",
+          "state/memory-system",
+          "state/persistence"
+        ]
+      },
+      {
         "group": "Configuration",
         "pages": [
+          "config/settings",
           "config/mcp-servers"
         ]
       }
