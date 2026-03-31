@@ -46,7 +46,7 @@ graph TB
         FILE[File Tools]
         WEB[Web Tools]
         AGENT[AgentTool]
-        MCP[MCPTool]
+        MCP[MCP Resource Tools<br/>+ adapted MCP tools]
         LSP[LSPTool]
     end
 
@@ -204,7 +204,7 @@ The actual tool implementations.
 | **Shell** | Bash, PowerShell, REPL |
 | **Web** | WebFetch, WebSearch |
 | **Agent** | AgentTool (spawn sub-agents) |
-| **MCP** | MCPTool, ListMcpResources, ReadMcpResource |
+| **MCP** | ListMcpResources, ReadMcpResource, adapted MCP server tools |
 | **LSP** | LSPTool (language server features) |
 | **Tasks** | TaskCreate, TaskUpdate, TaskStop |
 | **Teams** | TeamCreate, TeamDelete, SendMessage |
@@ -294,6 +294,10 @@ sequenceDiagram
 ### 1. Tool System
 
 Every tool follows a consistent pattern:
+
+<Note>
+The following block is illustrative pseudocode, not verbatim source.
+</Note>
 
 ```typescript
 // Tool definition structure
@@ -387,7 +391,7 @@ Claude Code is designed to be extended:
 
 ### 1. Plugins
 
-Located in `.kiro/plugins/` or `~/.kiro/plugins/`:
+Located in Claude config/plugin directories under the Claude config home (for example `~/.claude/...`) and project-level config:
 - Add new tools
 - Register hooks
 - Provide MCP servers
@@ -395,7 +399,7 @@ Located in `.kiro/plugins/` or `~/.kiro/plugins/`:
 
 ### 2. Skills
 
-Located in `.kiro/skills/` or `~/.kiro/skills/`:
+Located in project/user/policy skill directories (for example `.claude/skills` and user-level Claude config skills dirs):
 - Markdown-based workflows
 - Reusable prompts
 - Custom commands
@@ -403,7 +407,7 @@ Located in `.kiro/skills/` or `~/.kiro/skills/`:
 
 ### 3. MCP Servers
 
-Configured in `mcp.json`:
+Configured via Claude settings sources (for example user/project/local/policy settings):
 - External tool providers
 - Resource access
 - Custom integrations
@@ -456,7 +460,7 @@ Event-driven automation:
 
 ### Sandboxing
 
-- Tools run in user's shell (no additional sandboxing)
+- Shell execution can run directly or through sandbox adapters, depending on mode/configuration
 - File operations respect permission rules
 - MCP servers run as separate processes
 - Bridge connections require authentication

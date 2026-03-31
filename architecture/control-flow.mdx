@@ -111,6 +111,7 @@ When the user presses Enter:
    - Cursor position
 
 2. **Slash Command Detection**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    if (input.startsWith('/')) {
      // Parse command name and arguments
@@ -165,6 +166,8 @@ The QueryEngine orchestrates the entire agentic loop:
 
 The system prompt is built in layers:
 
+<Note>Illustrative pseudocode (not verbatim source).</Note>
+
 ```typescript
 // 1. Static prefix (cacheable)
 const prefix = "You are Claude Code, Anthropic's official CLI for Claude."
@@ -217,12 +220,14 @@ const systemPrompt = [
 The query function handles API communication:
 
 1. **Message Normalization**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    // Convert internal format to API format
    const apiMessages = normalizeMessagesForAPI(messages)
    ```
 
 2. **Token Budget Check**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    if (estimatedTokens > contextWindow) {
      // Trigger auto-compact
@@ -231,6 +236,7 @@ The query function handles API communication:
    ```
 
 3. **Stream Request**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    const stream = await anthropic.messages.stream({
      model: mainLoopModel,
@@ -254,6 +260,8 @@ The query function handles API communication:
 **Location:** `src/query.ts`, `src/services/tools/toolOrchestration.ts`
 
 The core loop that makes Claude Code "agentic":
+
+<Note>Illustrative pseudocode (not verbatim source).</Note>
 
 ```typescript
 while (true) {
@@ -298,6 +306,7 @@ while (true) {
 Tool execution follows a strict protocol:
 
 1. **Permission Check**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    const decision = await checkPermission(toolName, input, context)
    
@@ -314,16 +323,19 @@ Tool execution follows a strict protocol:
    ```
 
 2. **Input Validation**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    const validated = toolSchema.parse(input)
    ```
 
 3. **Execution**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    const result = await tool.execute(validated, context)
    ```
 
 4. **Result Formatting**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    return {
      type: 'tool_result',
@@ -333,6 +345,7 @@ Tool execution follows a strict protocol:
    ```
 
 5. **Progress Reporting**
+   <Note>Illustrative pseudocode (not verbatim source).</Note>
    ```typescript
    // For long-running tools
    onProgress?.({ 
@@ -413,7 +426,7 @@ graph LR
 Thinking blocks are:
 - Displayed in real-time
 - Preserved in conversation
-- Not counted against output tokens
+- Token accounting behavior depends on provider/model/runtime handling
 - Can be redacted in some modes
 
 ### REPL Mode
@@ -454,7 +467,7 @@ graph TD
 
 ### Latency Breakdown
 
-Typical turn latency (measured from source):
+Illustrative latency ranges for reasoning about bottlenecks (not a benchmark from instrumented source measurements):
 
 | Phase | Time | Notes |
 |-------|------|-------|
@@ -489,6 +502,8 @@ Typical turn latency (measured from source):
 
 ### Retry Logic
 
+<Note>Illustrative pseudocode (not verbatim source).</Note>
+
 ```typescript
 const retryConfig = {
   maxRetries: 3,
@@ -502,6 +517,8 @@ const retryConfig = {
 ```
 
 ### Fallback Models
+
+<Note>Illustrative pseudocode (not verbatim source).</Note>
 
 ```typescript
 if (primaryModelFails) {
