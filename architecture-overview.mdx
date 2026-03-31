@@ -1,0 +1,486 @@
+---
+title: "Architecture Overview"
+description: "High-level system architecture of Claude Code and how all components work together"
+---
+
+<Note>
+**Version analyzed:** March 31, 2026 leak  
+This page provides a bird's-eye view of Claude Code's architecture based on the leaked source code.
+</Note>
+
+## System Architecture
+
+Claude Code is built as a multi-layered system with clear separation of concerns. Here's the complete architecture:
+
+```mermaid
+graph TB
+    subgraph "Entry Layer"
+        CLI[main.tsx<br/>Commander.js CLI]
+        REPL[REPL Screen<br/>React + Ink UI]
+    end
+
+    subgraph "Command & Tool Registry"
+        CMD[commands.ts<br/>50+ Slash Commands]
+        TOOLS[tools.ts<br/>40+ Tool Definitions]
+    end
+
+    subgraph "Core Engine"
+        QE[QueryEngine.ts<br/>Agentic Loop Orchestrator]
+        QUERY[query.ts<br/>API Call Handler]
+    end
+
+    subgraph "State Management"
+        APPSTATE[AppStateStore.ts<br/>React State]
+        SESSION[sessionStorage.ts<br/>JSONL Persistence]
+        BOOTSTRAP[bootstrap/state.ts<br/>Global State]
+    end
+
+    subgraph "API Layer"
+        CLAUDE[services/api/claude.ts<br/>Anthropic SDK]
+        BEDROCK[Bedrock Client]
+        VERTEX[Vertex AI Client]
+    end
+
+    subgraph "Tool Execution"
+        BASH[BashTool]
+        FILE[File Tools]
+        WEB[Web Tools]
+        AGENT[AgentTool]
+        MCP[MCPTool]
+        LSP[LSPTool]
+    end
+
+    subgraph "External Integrations"
+        MCPSERVERS[MCP Servers<br/>services/mcp/client.ts]
+        LSPSERVERS[LSP Servers<br/>services/lsp/manager.ts]
+        BRIDGE[IDE Bridge<br/>VS Code / JetBrains]
+    end
+
+    subgraph "Context & Prompts"
+        SYSPROMPT[constants/prompts.ts<br/>System Prompt Builder]
+        CONTEXT[context.ts<br/>User/System Context]
+        MEMORY[memdir/memdir.ts<br/>Memory System]
+    end
+
+    CLI --> CMD
+    CLI --> REPL
+    REPL --> QE
+    CMD --> QE
+    
+    QE --> TOOLS
+    QE --> QUERY
+    QE --> APPSTATE
+    QE --> SYSPROMPT
+    
+    QUERY --> CLAUDE
+    CLAUDE --> BEDROCK
+    CLAUDE --> VERTEX
+    
+    TOOLS --> BASH
+    TOOLS --> FILE
+    TOOLS --> WEB
+    TOOLS --> AGENT
+    TOOLS --> MCP
+    TOOLS --> LSP
+    
+    MCP --> MCPSERVERS
+    LSP --> LSPSERVERS
+    
+    SYSPROMPT --> CONTEXT
+    SYSPROMPT --> MEMORY
+    
+    APPSTATE --> SESSION
+    SESSION --> BOOTSTRAP
+    
+    BRIDGE -.-> REPL
+    MCPSERVERS -.-> TOOLS
+    LSPSERVERS -.-> TOOLS
+
+    style QE fill:#ff6b35
+    style APPSTATE fill:#ffb088
+    style CLAUDE fill:#cc5529
+```
+
+## Layer Breakdown
+
+### 1. Entry Layer
+
+The entry point and user interface layer.
+
+**main.tsx**
+- CLI argument parsing via Commander.js
+- Initialization and bootstrap
+- Command routing
+- Session management
+
+**REPL Screen**
+- React + Ink terminal UI
+- User input handling
+- Message rendering
+- Status indicators
+
+### 2. Command & Tool Registry
+
+Central registries for all available commands and tools.
+
+**commands.ts**
+- 50+ slash commands (e.g., `/commit`, `/review`, `/config`)
+- Command metadata and handlers
+- Permission requirements
+- User-facing command interface
+
+**tools.ts**
+- 40+ tool definitions
+- Tool schemas (Zod validation)
+- Permission models
+- Tool execution wrappers
+
+### 3. Core Engine
+
+The heart of the agentic system.
+
+**QueryEngine.ts**
+- Orchestrates the complete agentic loop
+- Manages conversation state
+- Handles tool execution
+- Implements retry logic
+- Token budget management
+- Context window handling
+
+**query.ts**
+- Direct API communication
+- Streaming response handling
+- Error handling and retries
+- Usage tracking
+
+### 4. State Management
+
+Three-tier state architecture:
+
+**AppStateStore.ts (React State)**
+- UI state (expanded views, selections)
+- Tool permission context
+- MCP connections
+- Tasks and teammates
+- Settings
+
+**sessionStorage.ts (Persistence)**
+- JSONL transcript format
+- Message history
+- Tool results
+- Session metadata
+- Resume capability
+
+**bootstrap/state.ts (Global State)**
+- Session ID
+- Working directory
+- Model configuration
+- Cost tracking
+- Telemetry state
+
+### 5. API Layer
+
+Communication with Claude models.
+
+**services/api/claude.ts**
+- Anthropic SDK wrapper
+- Message normalization
+- Tool schema injection
+- Prompt caching
+- Streaming implementation
+
+**Provider Support**
+- **Direct**: Anthropic API (default)
+- **Bedrock**: AWS integration
+- **Vertex AI**: Google Cloud integration
+
+### 6. Tool Execution
+
+The actual tool implementations.
+
+| Category | Tools |
+|----------|-------|
+| **File Operations** | FileRead, FileWrite, FileEdit, Glob, Grep |
+| **Shell** | Bash, PowerShell, REPL |
+| **Web** | WebFetch, WebSearch |
+| **Agent** | AgentTool (spawn sub-agents) |
+| **MCP** | MCPTool, ListMcpResources, ReadMcpResource |
+| **LSP** | LSPTool (language server features) |
+| **Tasks** | TaskCreate, TaskUpdate, TaskStop |
+| **Teams** | TeamCreate, TeamDelete, SendMessage |
+| **Plan Mode** | EnterPlanMode, ExitPlanMode |
+| **Worktree** | EnterWorktree, ExitWorktree |
+
+### 7. External Integrations
+
+**MCP (Model Context Protocol)**
+- Connect to external MCP servers
+- Tool discovery and invocation
+- Resource access
+- Authentication handling
+
+**LSP (Language Server Protocol)**
+- Code intelligence features
+- Go-to-definition
+- Find references
+- Diagnostics
+
+**IDE Bridge**
+- VS Code extension integration
+- JetBrains plugin integration
+- Bidirectional communication
+- Remote control capabilities
+
+### 8. Context & Prompts
+
+System prompt assembly and context gathering.
+
+**constants/prompts.ts**
+- System prompt builder
+- Tool usage instructions
+- Model-specific guidance
+- Dynamic context injection
+
+**context.ts**
+- User context (git status, environment)
+- System context (OS, shell, capabilities)
+- Working directory info
+
+**memdir/memdir.ts**
+- MEMORY.md file management
+- Persistent memory across sessions
+- Auto-memory system
+- Memory freshness tracking
+
+## Data Flow
+
+### User Input → Agent Output
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant REPL
+    participant QueryEngine
+    participant PromptBuilder
+    participant API
+    participant Tools
+    participant State
+
+    User->>REPL: Enter message
+    REPL->>QueryEngine: Process input
+    QueryEngine->>State: Load session state
+    QueryEngine->>PromptBuilder: Build system prompt
+    PromptBuilder->>PromptBuilder: Assemble context
+    PromptBuilder-->>QueryEngine: System prompt + context
+    QueryEngine->>API: Send messages + tools
+    API->>API: Stream response
+    
+    loop Tool Calls
+        API-->>QueryEngine: Tool use block
+        QueryEngine->>Tools: Execute tool
+        Tools-->>QueryEngine: Tool result
+        QueryEngine->>State: Record tool use
+        QueryEngine->>API: Continue with result
+    end
+    
+    API-->>QueryEngine: Final response
+    QueryEngine->>State: Save messages
+    QueryEngine-->>REPL: Display output
+    REPL-->>User: Show response
+```
+
+## Key Design Patterns
+
+### 1. Tool System
+
+Every tool follows a consistent pattern:
+
+```typescript
+// Tool definition structure
+{
+  name: string,
+  description: string,
+  inputSchema: ZodSchema,
+  execute: async (input, context) => result,
+  permissionCheck: (input, context) => decision,
+  render: (result) => ReactElement
+}
+```
+
+### 2. Permission Model
+
+Three-tier permission system:
+
+1. **Permission Mode** - Global setting (default, plan, auto, bypass)
+2. **Tool Rules** - Per-tool allow/deny rules
+3. **Runtime Checks** - Dynamic permission evaluation
+
+### 3. State Persistence
+
+JSONL (JSON Lines) format for session transcripts:
+
+```jsonl
+{"type":"user","content":"...","timestamp":...}
+{"type":"assistant","content":"...","timestamp":...}
+{"type":"tool_use","name":"...","input":{...},"timestamp":...}
+{"type":"tool_result","tool_use_id":"...","content":"...","timestamp":...}
+```
+
+### 4. Streaming Architecture
+
+All API responses stream incrementally:
+- Text deltas rendered in real-time
+- Tool calls executed as they arrive
+- Thinking blocks displayed progressively
+- User can interrupt at any time
+
+### 5. Context Management
+
+Automatic context compression:
+- Summarization when approaching limits
+- Tool result truncation
+- Message compaction
+- Cache-aware prompt assembly
+
+## Component Responsibilities
+
+### QueryEngine Responsibilities
+
+- Orchestrate the agentic loop
+- Manage conversation history
+- Execute tools with permission checks
+- Handle errors and retries
+- Track token usage and costs
+- Implement thinking mode
+- Manage context window
+
+### AppState Responsibilities
+
+- Store UI state
+- Track MCP connections
+- Manage tasks and teammates
+- Hold permission context
+- Cache settings
+- Coordinate React renders
+
+### Tool Responsibilities
+
+- Validate input schemas
+- Execute operations safely
+- Return structured results
+- Render output for display
+- Report progress
+- Handle errors gracefully
+
+### MCP Client Responsibilities
+
+- Connect to MCP servers
+- Discover tools and resources
+- Handle authentication
+- Execute remote tools
+- Manage server lifecycle
+- Report connection status
+
+## Extensibility Points
+
+Claude Code is designed to be extended:
+
+### 1. Plugins
+
+Located in `.kiro/plugins/` or `~/.kiro/plugins/`:
+- Add new tools
+- Register hooks
+- Provide MCP servers
+- Customize behavior
+
+### 2. Skills
+
+Located in `.kiro/skills/` or `~/.kiro/skills/`:
+- Markdown-based workflows
+- Reusable prompts
+- Custom commands
+- Conditional activation
+
+### 3. MCP Servers
+
+Configured in `mcp.json`:
+- External tool providers
+- Resource access
+- Custom integrations
+- Third-party services
+
+### 4. Hooks
+
+Event-driven automation:
+- `preToolUse` - Before tool execution
+- `postToolUse` - After tool execution
+- `fileEdited` - On file changes
+- `promptSubmit` - On user input
+- `agentStop` - On agent completion
+
+## Performance Optimizations
+
+### 1. Lazy Loading
+
+- React components loaded on demand
+- Feature-gated code eliminated at build time
+- Dynamic imports for heavy modules
+
+### 2. Caching
+
+- Prompt caching (Anthropic API feature)
+- Settings cache
+- File state cache
+- MCP tool schema cache
+
+### 3. Parallel Execution
+
+- Independent tool calls run in parallel
+- MCP server connections established concurrently
+- File operations batched when possible
+
+### 4. Streaming
+
+- Incremental response rendering
+- Progressive tool execution
+- Real-time user feedback
+
+## Security Architecture
+
+### Permission System
+
+- **Default Mode**: Prompt for risky operations
+- **Plan Mode**: More restrictive, requires explicit approval
+- **Auto Mode**: Transcript classifier determines safety
+- **Bypass Mode**: No prompts (dangerous, requires explicit opt-in)
+
+### Sandboxing
+
+- Tools run in user's shell (no additional sandboxing)
+- File operations respect permission rules
+- MCP servers run as separate processes
+- Bridge connections require authentication
+
+### Audit Trail
+
+- All tool executions logged
+- Session transcripts persisted
+- Permission denials recorded
+- Cost tracking for accountability
+
+## Related Links
+
+<CardGroup cols={2}>
+  <Card title="Control Flow" icon="arrow-progress" href="/control-flow">
+    Detailed flow from user input to agent output
+  </Card>
+  <Card title="Project Structure" icon="folder-tree" href="/project-structure">
+    Complete directory structure and file organization
+  </Card>
+  <Card title="Agent Loop" icon="rotate" href="/agent-loop">
+    Deep dive into the agentic loop implementation
+  </Card>
+  <Card title="Tools Overview" icon="wrench" href="/tools/overview">
+    Understanding the tool system architecture
+  </Card>
+</CardGroup>
