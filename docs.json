@@ -73,7 +73,10 @@
       {
         "group": "Models & Inference",
         "pages": [
-          "models/overview"
+          "models/overview",
+          "models/thinking-mode",
+          "models/bedrock",
+          "models/vertex-ai"
         ]
       },
       {
@@ -91,6 +94,27 @@
           "config/environment-variables",
           "config/permissions",
           "config/mcp-servers"
+        ]
+      },
+      {
+        "group": "Advanced Features",
+        "pages": [
+          "advanced/repl-mode",
+          "advanced/coordinator-mode",
+          "advanced/bridge-system",
+          "advanced/skills",
+          "advanced/plugins",
+          "advanced/vim-mode",
+          "advanced/voice",
+          "advanced/easter-eggs"
+        ]
+      },
+      {
+        "group": "Security",
+        "pages": [
+          "security/overview",
+          "security/permissions",
+          "security/vulnerabilities"
         ]
       }
     ]

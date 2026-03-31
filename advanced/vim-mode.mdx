@@ -1,0 +1,49 @@
+---
+title: "Vim Mode"
+description: "How Claude Code toggles and configures Vim-style editing behavior."
+---
+
+<Badge>Analyzed: March 31, 2026 leak snapshot</Badge>
+
+## Toggle command
+
+`/vim` is a local command defined in `src/commands/vim/index.ts` and implemented in `src/commands/vim/vim.ts`.
+
+The implementation is intentionally small:
+
+- read global config
+- map legacy `emacs` to `normal`
+- toggle `editorMode` between `normal` and `vim`
+- persist the new value
+- emit an analytics event
+
+## What the command tells the user
+
+When enabling Vim mode, the command returns:
+
+- use Escape to toggle between INSERT and NORMAL modes
+
+When disabling it, it returns:
+
+- standard readline bindings are active again
+
+## Keybinding schema support
+
+`src/keybindings/schema.ts` shows the larger keyboard model used by the UI. It defines contexts and actions such as:
+
+- global app actions
+- chat input actions
+- confirmation actions
+- transcript actions
+- diff actions
+- plugin actions
+- voice push-to-talk
+
+The schema also allows `command:<name>` bindings that directly invoke slash commands.
+
+## Related links
+
+- [All commands](/commands/all-commands)
+- [Settings](/config/settings)
+- [REPL mode](/advanced/repl-mode)
+- [State & persistence](/state/persistence)
