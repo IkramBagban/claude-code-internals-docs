@@ -1,0 +1,79 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Claude Code Internals",
+  "colors": {
+    "primary": "#d49a2a",
+    "dark": "#d49a2a",
+    "light": "#f0c36d"
+  },
+  "background": {
+    "decoration": "grid"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "YOUR_GITHUB_URL"
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "YOUR_GITHUB_URL"
+    }
+  },
+  "banner": {
+    "content": "⚠️ Unofficial community docs — reverse engineered from the public npm package. Not affiliated with Anthropic."
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Getting Started",
+        "pages": [
+          "introduction",
+          "how-it-leaked"
+        ]
+      },
+      {
+        "group": "Architecture",
+        "pages": [
+          "architecture/overview",
+          "architecture/control-flow",
+          "architecture/project-structure"
+        ]
+      },
+      {
+        "group": "Internals",
+        "pages": [
+          "internals/agent-loop",
+          "internals/prompt-assembly"
+        ]
+      },
+      {
+        "group": "Tools",
+        "pages": [
+          "tools/overview"
+        ]
+      },
+      {
+        "group": "Commands",
+        "pages": [
+          "commands/overview"
+        ]
+      },
+      {
+        "group": "Models & Inference",
+        "pages": [
+          "models/overview"
+        ]
+      },
+      {
+        "group": "Configuration",
+        "pages": [
+          "config/mcp-servers"
+        ]
+      }
+    ]
+  }
+}
