@@ -55,6 +55,8 @@
         "pages": [
           "tools/overview",
           "tools/all-tools",
+          "tools/reference-core",
+          "tools/reference-gated",
           "tools/file-operations",
           "tools/shell-execution",
           "tools/web-access",
@@ -67,7 +69,9 @@
         "group": "Commands",
         "pages": [
           "commands/overview",
-          "commands/all-commands"
+          "commands/all-commands",
+          "commands/reference-public",
+          "commands/reference-conditional-internal"
         ]
       },
       {
